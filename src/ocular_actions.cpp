@@ -191,6 +191,7 @@ long Ocular_Saccade_action::prepare(long base_time)
     // if the eye is already in position, this move needs to be aborted
     if (move_vector.r < 0.1) {
         move_vector.r = 0.0; // distance to be moved is really zero
+        eye_destination = current_eye_location; // or the eye would be sent to (0, 0) - as in DK's 2022 version
         return base_time;
     }
     // here, move_vector.r is the actual distance to the object
