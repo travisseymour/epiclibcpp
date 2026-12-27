@@ -23,6 +23,7 @@
 #include <sstream>
 #include <limits>
 #include <algorithm>
+#include <cmath>
 #include <memory>
 // #include <functional>
 
@@ -539,13 +540,18 @@ double Ear_processor::apply_head_shadowing_attenuation(double original_loudness,
     return contra_level;
 }
 
+// The tables below only cover -90 to +90 degrees; farther to the side or behind, the value at 90 degrees is used.
+static long integral_azimuth(double azimuth)
+{
+    return std::min(std::max(std::lround(azimuth), -90L), 90L);
+}
+
 // return the gain for an azimuth, positive if azimuth is positive, negative otherwise
 // positive azimuth means source is ipsilateral to ear, negative is contralateral
 double Ear_processor::Shaw_2500_function(double azimuth_)
 {
     // force azimuth values to integral values
-    long azimuth = round(azimuth_);
-    Assert(azimuth >= -90 && azimuth <= +90);
+    long azimuth = integral_azimuth(azimuth_);
 
     // transcribed values from Shaw 1974 Fig. 6, 2.5 kHZ
     // 15 degree intervals from -90 to +90 inclusive
@@ -568,8 +574,7 @@ double Ear_processor::Shaw_2500_function(double azimuth_)
 double Ear_processor::KEMAR_2500_function(double azimuth_)
 {
     // force azimuth values to integral values
-    long azimuth = round(azimuth_);
-    Assert(azimuth >= -90 && azimuth <= +90);
+    long azimuth = integral_azimuth(azimuth_);
 
     // KEMAR values from Greg (need cite), at 5 deg azimumth intervals
     double gains[37] = {-7.4431, -8.6509, -9.8394, -10.757, -11.61,  -11.365, -11.018,  -9.8432,  -8.5888, -7.5132,
@@ -587,8 +592,7 @@ double Ear_processor::KEMAR_2500_function(double azimuth_)
 double Ear_processor::LISTEN_avg_function(double azimuth_)
 {
     // force azimuth values to integral values
-    long azimuth = round(azimuth_);
-    Assert(azimuth >= -90 && azimuth <= +90);
+    long azimuth = integral_azimuth(azimuth_);
 
     // LISTEN average values from Greg (need cite), at 5 deg azimumth intervals
     double gains[37] = {-3.8569, -4.6028, -5.3039, -5.9152, -6.393,  -6.6978, -6.7914, -6.6506,  -6.3143,   -5.8365,
@@ -606,8 +610,7 @@ double Ear_processor::LISTEN_avg_function(double azimuth_)
 double Ear_processor::LISTEN_band_importance_function(double azimuth_)
 {
     // force azimuth values to integral values
-    long azimuth = round(azimuth_);
-    Assert(azimuth >= -90 && azimuth <= +90);
+    long azimuth = integral_azimuth(azimuth_);
 
     // LISTEN band importance average values from Greg (need cite), at 5 deg azimumth intervals
     double gains[37] = {-6.0042, -6.3154, -6.5939, -6.8073, -6.9263, -6.9348, -6.8203, -6.5751,  -6.2128,    -5.7521,
@@ -737,8 +740,7 @@ double Ear_processor::get_auditory_location_sd(double azimuth_)
     //    return 3.2*exp(0.0228 * azimuth) / 1.0399; // guesstimate 320228 from Greg 6/7/16
 
     // force azimuth values to integral values
-    long azimuth = round(azimuth_);
-    Assert(azimuth >= -90 && azimuth <= +90);
+    long azimuth = integral_azimuth(azimuth_);
 
     // Values from Greg 061616 for 5 degrees and 15 degree intervals from 0 through +90 inclusive
     const double sds[7] = {3, 5, 6, 7, 10, 15, 30};

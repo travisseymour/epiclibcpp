@@ -135,7 +135,7 @@ void Auditory_encoder_base::schedule_change_property_event(long recoding_time, c
                                                            const Symbol& propname, const Symbol& encoded_property_value)
 {
     perceptual_proc_ptr->schedule_event(new Auditory_Sound_Set_Property_event(
-        get_time() + recoding_time, perceptual_proc_ptr->get_human_ptr()->get_visual_perceptual_store_ptr(), obj_name,
+        get_time() + recoding_time, perceptual_proc_ptr->get_human_ptr()->get_auditory_perceptual_store_ptr(), obj_name,
         propname, encoded_property_value));
 }
 

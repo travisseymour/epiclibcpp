@@ -362,7 +362,7 @@ void Device_processor::set_auditory_stream_property(const Symbol& name, const Sy
 {
     if (Trace_out && get_trace())
         Trace_out << processor_info() << " Set: " << name << ' ' << propname << ' ' << propvalue << endl;
-    human_interface_ptr->set_auditory_stream_property(name, propname, propname);
+    human_interface_ptr->set_auditory_stream_property(name, propname, propvalue);
 }
 
 // An auditory event with a "message" as a simple signal

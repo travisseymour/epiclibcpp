@@ -1083,6 +1083,8 @@ void Eye_processor::perform_centering()
         Trace_out << processor_info() << "perform_centering checks " << closest_eccentricity << ' '
                   << bouquet_radius.get_double_value() << ' ' << centering_smooth_move_radius.get_double_value() << ' '
                   << centering_saccade_radius.get_double_value() << endl;
+    if (!closest_object_ptr)
+        return; // the last object disappeared while it was being centered
     if (closest_eccentricity < bouquet_radius.get_double_value())
         return; // an object is already centered
     else if (closest_eccentricity < centering_smooth_move_radius.get_double_value()) {

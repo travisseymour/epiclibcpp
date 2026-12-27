@@ -115,6 +115,9 @@ void Auditory_perceptual_processor::initialize()
 
     Human_subprocessor::initialize();
     stream_tracker_ptr->clear();
+
+    if (auditory_encoder_ptr)
+        auditory_encoder_ptr->initialize();
     //	set_trace(true);
     //	set_randomize_when_used(true);
     //	set_randomize(true);
