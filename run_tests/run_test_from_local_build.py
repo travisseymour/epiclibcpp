@@ -1,17 +1,18 @@
-#!/usr/bin/env -S uv run --python 3.12
+#!/usr/bin/env -S uv run --python 3.14
 # /// script
-# requires-python = ">=3.12"
+# requires-python = ">=3.14"
 # ///
 """
-Test epiclibcpp from a locally built wheel.
+Test the locally built epiclibcpp wheels, each on its own Python version.
 
 Usage:
-  1. Run ./build_local.py (or ./build_local.sh) first to build the wheel
+  1. Run ./build_local.py first to build the wheels
   2. Run this script: ./run_tests/run_test_from_local_build.py
 
 uv handles Python version matching and environment creation automatically.
 """
 
+import re
 import subprocess
 import sys
 import tempfile
@@ -376,41 +377,46 @@ sys.exit()
 """
 
 
+def python_version(wheel: Path) -> str:
+    """The Python version that a wheel was built for, for example 3.14 for ...-cp314-cp314-..."""
+    major, minor = re.search(r"-cp(\d)(\d+)-", wheel.name).groups()
+    return f"{major}.{minor}"
+
+
 def main():
-    # Find the wheel
-    wheels = list(DIST_DIR.glob("*.whl"))
+    wheels = sorted(DIST_DIR.glob("*.whl"))
     if not wheels:
         print(f"Error: No wheel found in {DIST_DIR}")
-        print("Run ./build_local.py first to build the wheel.")
+        print("Run ./build_local.py first to build the wheels.")
         sys.exit(1)
-
-    wheel = max(wheels, key=lambda p: p.stat().st_mtime)
-    print(f"Using wheel: {wheel.name}")
 
     # Write test code to a temp file (uv run needs a file, not -c with --with)
     with tempfile.NamedTemporaryFile(mode="w", suffix=".py", delete=False) as f:
         f.write(TEST_CODE)
         test_file = f.name
 
-    # Build the uv run command
-    # --python 3.12 matches the shebang / build_local.py
-    # --no-project avoids picking up pyproject.toml from the epiclibcpp tree
-    cmd = ["uv", "run", "--no-project", "--python", "3.12"]
-    cmd += ["--with", str(wheel)]
-    for dep in DEPENDENCIES:
-        cmd += ["--with", dep]
-    cmd.append(test_file)
+    failures = []
+    for wheel in wheels:
+        print("\n" + "=" * 50)
+        print(f"Testing {wheel.name}")
+        print("=" * 50 + "\n", flush=True)
 
-    print("\n" + "=" * 50)
-    print("Running tests...")
-    print("=" * 50 + "\n")
-
-    result = subprocess.run(cmd, check=False)
+        # --no-project avoids picking up pyproject.toml from the epiclibcpp tree
+        cmd = ["uv", "run", "--no-project", "--python", python_version(wheel), "--with", str(wheel)]
+        for dep in DEPENDENCIES:
+            cmd += ["--with", dep]
+        cmd.append(test_file)
+        if subprocess.run(cmd, check=False).returncode != 0:
+            failures.append(wheel.name)
 
     # Clean up
     Path(test_file).unlink(missing_ok=True)
 
-    sys.exit(result.returncode)
+    print("\n" + "=" * 50)
+    print(f"{len(wheels) - len(failures)} of {len(wheels)} wheels passed")
+    for name in failures:
+        print(f"  FAILED: {name}")
+    sys.exit(1 if failures else 0)
 
 
 if __name__ == "__main__":

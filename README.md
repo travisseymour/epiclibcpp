@@ -31,7 +31,7 @@ python -m pip install epiclibcpp
    git commit -m "Bump version to 0.2.2"
    git push origin main
    ```
-3. CI automatically builds wheels for Linux, macOS (Intel + ARM), and Windows for Python 3.11–3.14, and publishes them to **PyPI**.
+3. CI automatically builds wheels for Linux, macOS (Intel + ARM), and Windows for Python 3.11–3.15, and publishes them to **PyPI**.
 
 #### Tagging (Optional)
 
