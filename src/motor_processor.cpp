@@ -251,6 +251,8 @@ void Motor_processor::handle_event(const Motor_Command_Action_event* event_ptr)
                 Trace_out << processor_info() << "MOTOR: not jammed because commands are same: OLD=["
                           << concatenate_to_string(old_arguments) << "], NEW=[" << concatenate_to_string(new_arguments)
                           << "]" << endl;
+            // it is already being prepared, so ignore the duplicate
+            return;
         }
         else {
             throw Motor_processor_error(this, "MOTOR: JAMMED when new [different] command started: OLD=[" +
@@ -274,6 +276,7 @@ void Motor_processor::handle_event(const Motor_Command_Action_event* event_ptr)
     }
     else {
         update_processor_state_signals();
+        preparation_completion_time = preparation_time;
         // signal self when preparation is done
         schedule_event(new Motor_Preparation_Complete_event(preparation_time, this));
     }
@@ -283,7 +286,11 @@ void Motor_processor::handle_event(const Motor_Command_Action_event* event_ptr)
 // preparation is complete
 void Motor_processor::handle_event(const Motor_Preparation_Complete_event*)
 {
-    setup_prepared_action();
+    // If the preparation was aborted, there may be nothing being prepared, or another action that needs more time
+    if (preparing_action && get_time() == preparation_completion_time)
+        setup_prepared_action();
+    else
+        update_processor_state_signals();
 }
 
 /* bug-hunt 3/24/04 The problem is whether we are distinguishing between executing a previously prepared action

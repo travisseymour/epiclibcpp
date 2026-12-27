@@ -126,6 +126,8 @@ void Command_interface::dispatch(const Symbol_list_t& arguments)
         if (!action_ptr)
             throw Command_exception(human_ptr,
                                     string("Invalid rule action specification: (") + concatenate_to_string(args) + ")");
+        // Motor_processor uses the arguments to recognize duplicate commands and the action that Abort refers to
+        action_ptr->set_arguments(arguments);
         // tell the action to send itself to the appropriate motor processor at the step end time.
         action_ptr->dispatch(human_ptr->get_Cognitive_processor_ptr()->get_step_end_time());
     }

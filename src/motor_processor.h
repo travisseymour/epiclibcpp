@@ -29,6 +29,7 @@ public:
         , signalled_preparation_busy(false)
         , signalled_execution_busy(false)
         , movement_completion_time(0)
+        , preparation_completion_time(0)
         ,
         // dk 090807
         //		feature_time("Feature_time", 50),
@@ -169,6 +170,7 @@ private:
     std::shared_ptr<Motor_action> ready_action;
     std::shared_ptr<Motor_action> executing_action;
     long movement_completion_time;
+    long preparation_completion_time;
 
     // parameters
     Parameter feature_time;
