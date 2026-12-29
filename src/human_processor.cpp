@@ -212,7 +212,7 @@ void Human_processor::set_parameters()
 
     // Attention settings are defined only by the current rule file's parameters, so they return to
     // their defaults (no attention) before the parameters are applied; otherwise an Attention or
-    // Saliency_map parameter from a previously compiled rule file would remain in effect.
+    // Attention_boost parameter from a previously compiled rule file would remain in effect.
     eye_ptr->reset_attention_parameters();
 
     for (Parameter_specification_list_t::const_iterator spec_it = parameter_specs.begin();

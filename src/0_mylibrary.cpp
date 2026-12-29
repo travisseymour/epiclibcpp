@@ -97,20 +97,10 @@ void set_auditory_encoder_ptr(const Model& model, Auditory_encoder_base* encoder
     model.get_human_ptr()->set_aditory_encoder_ptr(encoder);
 }
 
-// Saliency map data accessors for EPICpy GUI visualization
-std::vector<std::vector<double>> get_endogenous_spatial_map_data(const Model& model)
-{
-    return model.get_human_ptr()->get_Eye_processor_ptr()->get_endogenous_spatial_map_data();
-}
-
+// Attention map data accessors for EPICpy GUI visualization
 std::vector<std::vector<double>> get_combined_saliency_map_data(const Model& model)
 {
     return model.get_human_ptr()->get_Eye_processor_ptr()->get_combined_saliency_map_data();
-}
-
-std::vector<std::vector<double>> get_retinal_map_data(const Model& model)
-{
-    return model.get_human_ptr()->get_Eye_processor_ptr()->get_retinal_map_data();
 }
 
 double get_saliency_map_angular_resolution(const Model& model)
@@ -824,10 +814,8 @@ PYBIND11_MODULE(epiclib, m)
         .def("set_device_parameter_string", &Model::set_device_parameter_string, py::arg("str_"))
         .def("get_device_parameter_string", &Model::get_device_parameter_string)
         .def("interconnect_device_and_human", &Model::interconnect_device_and_human)
-        // Saliency map data accessors for GUI visualization
-        .def("get_endogenous_spatial_map_data", &get_endogenous_spatial_map_data)
+        // Attention map data accessors for GUI visualization
         .def("get_combined_saliency_map_data", &get_combined_saliency_map_data)
-        .def("get_retinal_map_data", &get_retinal_map_data)
         .def("get_saliency_map_angular_resolution", &get_saliency_map_angular_resolution)
         .def("get_saliency_map_periphery_radius", &get_saliency_map_periphery_radius)
         .def("get_saliency_map_size", &get_saliency_map_size);

@@ -68,6 +68,7 @@ issue. Need to keep track of what properties of an object are available and what
 // #include <typeinfo>
 
 #include "eye_processor.h"
+#include "cognitive_processor.h"
 #include "output_tee_globals.h"
 #include "epic_standard_symbols.h"
 #include "eye_event_types.h"
@@ -189,8 +190,8 @@ void Eye_processor::setup()
     attention_list[Char_Curve_Open_c] = make_shared<Flat_attention>(physical_store, Char_Curve_Open_c);
     attention_list[Char_Curve_Closed_c] = make_shared<Flat_attention>(physical_store, Char_Curve_Closed_c);
 
-    // The saliency map is created only by a Saliency_map parameter; without one,
-    // visual_saliency stays null and no saliency modulation is done.
+    // The attention boost is created only by an Attention_boost parameter; without one,
+    // visual_saliency stays null and delays are not boosted.
     visual_saliency = nullptr;
 
     add_parameter(appearance_disappearance_delay);
@@ -251,8 +252,15 @@ void Eye_processor::set_parameter(const Parameter_specification& param_spec)
         shared_ptr<Attention> p = Attention::create(physical_store, param_spec);
         attention_list[p->get_property_name()] = p;
     }
-    else if (param_spec.parameter_name == "Saliency_map") {
+    else if (param_spec.parameter_name == "Attention_boost") {
         visual_saliency = Visual_attention_processor::create(param_spec);
+    }
+    else if (param_spec.parameter_name == "Saliency_map") {
+        Parameter::throw_parameter_error(
+            "Saliency_map, which slowed down unattended places, was replaced by Attention_boost, which speeds up "
+            "attended places. Use (Eye Attention_boost <boost> <cue_width> <location_error> <extra_cue_cost> "
+            "<region_strength> [Debug]), or epiclibcpp 0.3.0 for the old behavior",
+            param_spec);
     }
     else {
         Human_subprocessor::set_parameter(param_spec);
@@ -273,11 +281,11 @@ void Eye_processor::describe_parameters(Output_tee& ot) const
     for (Attention_map::const_iterator it = attention_list.begin(); it != attention_list.end(); ++it) {
         ot << "    " << it->second->get_description() << endl;
     }
-    ot << "Visual Saliency:" << endl;
+    ot << "Attention boost:" << endl;
     if (visual_saliency)
         ot << "    " << visual_saliency->get_description() << endl;
     else
-        ot << "    No saliency map (no Saliency_map parameter); property delays are not modulated by saliency." << endl;
+        ot << "    None (no Attention_boost parameter); Attend_to has no effect." << endl;
 }
 
 
@@ -1154,9 +1162,9 @@ bool Eye_processor::free_to_move() const
  Stage 1: the Kieras availability delay for the property (with the usual time fluctuation).
  Stage 2: if the property has a non-flat Attention function that returns a positive delay,
           that delay replaces the stage 1 delay (the same time-fluctuation value is used).
- Stage 3: if a Saliency_map parameter was given, the delay is lengthened according to the
-          relative salience of the object's location.
- With no Attention or Saliency_map parameters, stages 2 and 3 do nothing, the fluctuation
+ Stage 3: if an Attention_boost parameter was given, the delay is shortened according to the
+          strength of attention at the object's location.
+ With no Attention or Attention_boost parameters, stages 2 and 3 do nothing, the fluctuation
  parameter is sampled exactly once as in the original EPIC, and the result is identical
  to the original EPIC delay.
  */
@@ -1184,7 +1192,7 @@ long Eye_processor::property_delay(shared_ptr<Visual_store_object> obj_ptr, cons
         delay = long(a_ptr->delay(obj_ptr) * time_fluctuation);
 
     if (visual_saliency)
-        delay = visual_saliency->delay(delay, obj_ptr, eye_location);
+        delay = visual_saliency->delay(delay, appearance_disappearance_delay.get_long_value() + 1, obj_ptr, eye_location);
 
     return delay;
 }
@@ -1198,8 +1206,8 @@ void Eye_processor::reset_attention_parameters()
 }
 
 /*
- Saliency map cue commands, from the rule action (Attend_to ...)
- Without a Saliency_map parameter these do nothing except warn once per run.
+ Attention cue commands, from the rule action (Attend_to ...)
+ Without an Attention_boost parameter these do nothing except warn once per run.
  */
 
 bool Eye_processor::check_saliency_map(const string& command)
@@ -1208,7 +1216,7 @@ bool Eye_processor::check_saliency_map(const string& command)
         return true;
     if (!saliency_missing_warned && Normal_out)
         Normal_out << processor_info() << "Warning: (Attend_to " << command
-                   << " ...) ignored because no Saliency_map parameter was specified;"
+                   << " ...) ignored because no Attention_boost parameter was specified;"
                    << " further Attend_to commands in this run are also ignored" << endl;
     saliency_missing_warned = true;
     return false;
@@ -1218,9 +1226,21 @@ void Eye_processor::insert_spatial_cue(const Symbol& objname)
 {
     if (!check_saliency_map("Cue"))
         return;
-    if (!visual_saliency->spatial_cue(get_human_ptr(), objname) && Normal_out)
+    if (!visual_saliency->object_cue(get_human_ptr(), objname) && Normal_out)
         Normal_out << processor_info() << "Warning: (Attend_to Cue " << objname
                    << ") ignored because the object is not in the visual perceptual store" << endl;
+}
+
+void Eye_processor::insert_location_cue(const Symbol& location_name)
+{
+    bool found;
+    GU::Point location = get_human_ptr()->get_Cognitive_processor_ptr()->get_named_location(location_name, found);
+    if (!found)
+        throw Epic_exception(this, string("Unknown location in (Attend_to Location ") + location_name.str() +
+                                       "); it must be the name of a Named_location");
+    if (!check_saliency_map("Location"))
+        return;
+    visual_saliency->location_cue(location_name, location);
 }
 
 void Eye_processor::insert_regional_cue(const Symbol& region)
@@ -1238,8 +1258,8 @@ void Eye_processor::cue_previous()
 {
     if (!check_saliency_map("Previous"))
         return;
-    if (!visual_saliency->spatial_cue_previous() && Normal_out)
-        Normal_out << processor_info() << "Warning: (Attend_to Previous) ignored because no object has been cued yet"
+    if (!visual_saliency->cue_previous() && Normal_out)
+        Normal_out << processor_info() << "Warning: (Attend_to Previous) ignored because nothing has been cued yet"
                    << endl;
 }
 
@@ -1274,30 +1294,9 @@ void Eye_processor::set_attention(double a)
 }
 
 /*
- Saliency map data accessors for external visualization (e.g., EPICpy GUI).
- The analytic saliency map is sampled on a grid for display.
+ Attention map data accessors for external visualization (e.g., EPICpy GUI).
+ The map is sampled on a grid for display.
  */
-
-std::vector<std::vector<double>> Eye_processor::get_endogenous_spatial_map_data() const
-{
-    std::vector<std::vector<double>> result;
-    if (!visual_saliency)
-        return result;
-    const Saliency_map& map = visual_saliency->get_saliency_map();
-    double radius = map.get_periphery_radius();
-    double res = map.get_grid_resolution();
-    int n = int(radius / res);
-    int size = 2 * n + 1;
-    result.resize(size);
-    for (int j = -n; j <= n; ++j) {
-        result[j + n].resize(size);
-        for (int i = -n; i <= n; ++i) {
-            GU::Point p(eye_location.x + i * res, eye_location.y + j * res);
-            result[j + n][i + n] = map.cue_value(p, eye_location);
-        }
-    }
-    return result;
-}
 
 std::vector<std::vector<double>> Eye_processor::get_combined_saliency_map_data() const
 {
@@ -1305,9 +1304,8 @@ std::vector<std::vector<double>> Eye_processor::get_combined_saliency_map_data()
     if (!visual_saliency)
         return result;
     const Saliency_map& map = visual_saliency->get_saliency_map();
-    double radius = map.get_periphery_radius();
-    double res = map.get_grid_resolution();
-    int n = int(radius / res);
+    double res = Saliency_map::display_resolution_c;
+    int n = int(Saliency_map::display_radius_c / res);
     int size = 2 * n + 1;
     result.resize(size);
     for (int j = -n; j <= n; ++j) {
@@ -1320,46 +1318,17 @@ std::vector<std::vector<double>> Eye_processor::get_combined_saliency_map_data()
     return result;
 }
 
-std::vector<std::vector<double>> Eye_processor::get_retinal_map_data() const
-{
-    std::vector<std::vector<double>> result;
-    if (!visual_saliency)
-        return result;
-    const Saliency_map& map = visual_saliency->get_saliency_map();
-    double radius = map.get_periphery_radius();
-    double res = map.get_grid_resolution();
-    int n = int(radius / res);
-    int size = 2 * n + 1;
-    result.resize(size);
-    for (int j = -n; j <= n; ++j) {
-        result[j + n].resize(size);
-        for (int i = -n; i <= n; ++i) {
-            GU::Point p(eye_location.x + i * res, eye_location.y + j * res);
-            result[j + n][i + n] = map.retinal_value(p, eye_location);
-        }
-    }
-    return result;
-}
-
 double Eye_processor::get_saliency_map_angular_resolution() const
 {
-    if (!visual_saliency)
-        return 1.0;
-    return visual_saliency->get_saliency_map().get_grid_resolution();
+    return Saliency_map::display_resolution_c;
 }
 
 double Eye_processor::get_saliency_map_periphery_radius() const
 {
-    if (!visual_saliency)
-        return 60.0;
-    return visual_saliency->get_saliency_map().get_periphery_radius();
+    return Saliency_map::display_radius_c;
 }
 
 int Eye_processor::get_saliency_map_size() const
 {
-    if (!visual_saliency)
-        return 120;
-    double radius = visual_saliency->get_saliency_map().get_periphery_radius();
-    double res = visual_saliency->get_saliency_map().get_grid_resolution();
-    return 2 * int(radius / res) + 1;
+    return 2 * int(Saliency_map::display_radius_c / Saliency_map::display_resolution_c) + 1;
 }

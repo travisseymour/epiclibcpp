@@ -87,14 +87,17 @@ void Command_interface::dispatch(const Symbol_list_t& arguments)
         return;
     }
 
-    // Place or clear cues in the saliency map
-    // (Attend_to Cue <object>), (Attend_to Region <region>), (Attend_to Previous), (Attend_to Null|Clear)
+    // Place or clear attention cues
+    // (Attend_to Cue <object>), (Attend_to Location <named location>), (Attend_to Region <region>), (Attend_to Previous), (Attend_to Null|Clear)
     else if (arguments.front() == "Attend_to") {
         Symbol_list_t args = arguments; // so we can modify the argument list
         args.pop_front();
 
         if (args.size() == 2 && args.front() == Cue_c) {
             human_ptr->get_Eye_processor_ptr()->insert_spatial_cue(args.back());
+        }
+        else if (args.size() == 2 && args.front() == Location_c) {
+            human_ptr->get_Eye_processor_ptr()->insert_location_cue(args.back());
         }
         else if (args.size() == 2 && args.front() == Region_c) {
             human_ptr->get_Eye_processor_ptr()->insert_regional_cue(args.back());
@@ -108,7 +111,8 @@ void Command_interface::dispatch(const Symbol_list_t& arguments)
         else
             throw Command_exception(
                 human_ptr,
-                string("Invalid rule Attend_to action, expected (Attend_to Cue <object>), (Attend_to Region <region>), "
+                string("Invalid rule Attend_to action, expected (Attend_to Cue <object>), "
+                       "(Attend_to Location <named location>), (Attend_to Region <region>), "
                        "(Attend_to Previous), or (Attend_to Null): (") +
                     concatenate_to_string(arguments) + ")");
         return;

@@ -156,20 +156,20 @@ public:
     void set_attention(double a);         // sets the attention coefficient directly
     double get_attention_coeff() const { return attention_coeff; }
 
-    // saliency map cues, from the rule action (Attend_to Cue|Region|Previous|Null ...)
-    // these are ignored, with a warning, if no Saliency_map parameter was given
+    // attention cues, from the rule action (Attend_to Cue|Location|Region|Previous|Null ...)
+    // these are ignored, with a warning, if no Attention_boost parameter was given
     void insert_spatial_cue(const Symbol& objname);
+    void insert_location_cue(const Symbol& location_name);
     void insert_regional_cue(const Symbol& region);
     void cue_previous();
     void clear_spatial_map();
     bool has_saliency_map() const { return visual_saliency != nullptr; }
-    // return all Attention functions to Flat and remove any saliency map
+    // return all Attention functions to Flat and remove any attention boost
     void reset_attention_parameters();
 
-    // saliency map data accessors for external visualization
-    std::vector<std::vector<double>> get_endogenous_spatial_map_data() const;
+    // attention map data accessors for external visualization: the strength of attention around the
+    // point of gaze, from 0 (normal processing) to 1 (the full boost)
     std::vector<std::vector<double>> get_combined_saliency_map_data() const;
-    std::vector<std::vector<double>> get_retinal_map_data() const;
     double get_saliency_map_angular_resolution() const;
     double get_saliency_map_periphery_radius() const;
     int get_saliency_map_size() const;
@@ -219,7 +219,7 @@ private:
     double attention_coeff;    // scales the eccentricity term of quadratic Attention functions; 1 at start of run
     bool saliency_missing_warned;
 
-    // saliency map; null unless a Saliency_map parameter was specified
+    // attention boost; null unless an Attention_boost parameter was specified
     std::shared_ptr<Visual_attention_processor> visual_saliency;
 
     // state

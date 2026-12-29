@@ -3,19 +3,18 @@
 //  Attention Classes
 //
 //  Originally created by Michael Walton on 1/22/14.
-//  Combined-attention version; see EPIC_Visual_Attention.md.
+//  Boosting version (0.4.0)
 //
-//  The Visual_attention_processor owns the saliency map and converts the relative
-//  salience of an object's location into a lengthening of a property's transduction delay:
+//  The Visual_attention_processor owns the map of where attention is, and uses it to shorten
+//  the transduction delays of the properties of objects there:
 //
-//      delay = base_delay * (1 + delay_deviation * (1 - S(object) / max S))
+//      delay = normal_delay * (1 - boost * strength of attention at the object)
 //
-//  so the most salient place in the visual field gets the base delay, and the least
-//  salient places get up to (1 + delay_deviation) times the base delay.
-//  Objects farther than the map radius from the point of gaze get the maximum delay.
+//  so attended places are faster than normal, and nothing is ever slower than normal.
+//  See saliency_map.h for how the strength depends on the number and kind of cues.
 //
-//  The Eye_processor only creates one of these when a Saliency_map parameter is given;
-//  without it, no saliency modulation happens at all.
+//  The Eye_processor only creates one of these when an Attention_boost parameter is given;
+//  without it, attention has no effect on delays.
 //
 
 #ifndef VISUAL_ATTENTION_PROCESSOR_H
@@ -36,43 +35,49 @@ struct Parameter_specification;
 
 class Visual_attention_processor {
 public:
-    Visual_attention_processor(Saliency_map::Retinal_distribution_e retinal_distribution,
-                               double grid_resolution, double periphery_radius, double cue_weight,
-                               double delay_deviation, bool debug);
+    Visual_attention_processor(double boost_, double cue_width, double location_error_, double extra_cue_cost,
+                               double region_strength, bool debug_);
 
-    // parse a Saliency_map parameter specification:
-    // <retinal_distribution> <grid_resolution> <map_radius> <cue_weight> <delay_deviation> [Debug]
+    // parse an Attention_boost parameter specification:
+    // <boost> <cue_width> <location_error> <extra_cue_cost> <region_strength> [Debug]
     static std::shared_ptr<Visual_attention_processor> create(const Parameter_specification& param_spec);
 
-    // reset the per-run state (all cues and the remembered cue location)
+    // reset the per-run state (all cues and the remembered cue)
     void initialize();
 
     // rule commands
     // cue the location of a visual object, named by its psychological name; returns false if
     // the object is not in the visual perceptual store
-    bool spatial_cue(Human_processor* human_ptr, const Symbol& psychological_name);
-    // cue the last cued object location again; returns false if there was none
-    bool spatial_cue_previous();
+    bool object_cue(Human_processor* human_ptr, const Symbol& psychological_name);
+    // cue a known location, where nothing has to be visible; it is missed by location_error
+    void location_cue(const Symbol& name, GU::Point location);
+    // cue the last cued object or location again, at the same place; returns false if there was none
+    bool cue_previous();
     // returns false if the region name is not recognized
     bool regional_cue(const Symbol& region);
     void clear_cues();
 
-    // the saliency-modulated delay for a property of an object
-    long delay(long base_delay, std::shared_ptr<Visual_store_object> obj_ptr, GU::Point eye_location) const;
+    // The boosted delay for a property of an object. The boost can't make it shorter than earliest,
+    // because a property must not arrive before its object does.
+    long delay(long normal_delay, long earliest, std::shared_ptr<Visual_store_object> obj_ptr,
+               GU::Point eye_location) const;
 
     const Saliency_map& get_saliency_map() const { return saliency_map; }
-    double get_delay_deviation() const { return delay_deviation; }
-    bool get_debug() const { return debug; }
     std::string get_description() const;
 
 private:
     Saliency_map saliency_map;
-    double delay_deviation;
+    double boost;           // the largest share of a delay that attention can remove
+    double location_error;  // DVA; standard deviation, horizontally and vertically
     bool debug;
 
     bool have_last_cue;
+    Symbol last_cue_name;
     GU::Point last_cue_location;
     GU::Size last_cue_size;
+
+    void place_cue(const Symbol& name, GU::Point location, GU::Size size);
+    void show_cues(const std::string& action) const;
 };
 
 #endif

@@ -3,20 +3,22 @@
 //  Attention Classes
 //
 //  Originally created by Michael Walton on 1/15/14 as a grid (Matrix) based map.
-//  Combined-attention version: the map is now evaluated analytically at
-//  the point of interest instead of being rasterized on a grid. See
-//  EPIC_Visual_Attention.md for the full description of the model.
+//  Boosting version (0.4.0): the map holds how strongly attention boosts each place in the
+//  visual field, from 0 (not attended: normal processing) to 1 (the full boost). Earlier versions
+//  slowed down the places that were not attended.
 //
 //  Coordinates: all locations are EPIC visual-field coordinates in degrees of
-//  visual angle (DVA), with +x to the right and +y UP. "Retinal" functions are
-//  evaluated on the offset of a point from the current eye location.
+//  visual angle (DVA), with +x to the right and +y UP.
 //
-//  The map has two layers:
-//    1. A retinal (acuity) layer R, centered on the point of gaze, peak value 1.
-//    2. An endogenous (cue) layer C, the sum of the cues placed by rules.
-//         - Object cues are anchored in the visual field (they stay put when the eye moves).
-//         - Regional cues are relative to the point of gaze (e.g. "Right" = right of fixation).
-//  The combined saliency is S(p) = R(p - eye) + cue_weight * C(p).
+//  Attention is limited, so the more there is to attend to, the weaker it is at each place:
+//    - Place cues (objects and locations) are anchored in the visual field; they stay put when the
+//      eye moves. A single place gets the full strength, 1, at its center.
+//    - Regional cues are relative to the point of gaze (e.g. "Right" = right of fixation). All cued
+//      regions together form one area. Its strength is region_strength * (1 - share of the visual
+//      field that it covers), so a larger area gets less, and the whole field gets nothing.
+//    - Each cue after the first weakens all of them: strength / (1 + extra_cue_cost * (n - 1)).
+//      The regions together count as one cue.
+//  Where cues overlap, only the strongest one counts, so they never add up to more than one cue.
 //
 
 #ifndef SALIENCY_MAP_H
@@ -32,70 +34,43 @@ namespace GU = Geometry_Utilities;
 
 class Saliency_map {
 public:
-    enum Retinal_distribution_e { Flat_retina, Gaussian_retina, Complex_gaussian_retina };
-
-    Saliency_map(Retinal_distribution_e retinal_distribution_, double periphery_radius_,
-                 double grid_resolution_, double cue_weight_);
+    Saliency_map(double cue_width_, double extra_cue_cost_, double region_strength_);
 
     // cue manipulation
-    // an object cue is a Gaussian centered on the location, with full-width-at-half-maximum
-    // equal to the mean of the object's horizontal and vertical size
-    void add_object_cue(GU::Point location, GU::Size size);
+    // A place cue is a Gaussian whose full width at half maximum is the mean of the horizontal and
+    // vertical size, but at least cue_width. It replaces any cue that has the same name, or that is
+    // at practically the same place.
+    void add_place_cue(const Symbol& name, GU::Point location, GU::Size size = GU::Size());
     // returns false if the region name is not recognized (and nothing is added)
     bool add_regional_cue(const Symbol& region);
     void clear_cues();
-    int get_n_cues() const { return int(cues.size()); }
 
-    // evaluation; locations are in visual-field coordinates (DVA)
-    double retinal_value(GU::Point location, GU::Point eye_location) const;  // in [0, 1]
-    double cue_value(GU::Point location, GU::Point eye_location) const;
-    double value(GU::Point location, GU::Point eye_location) const;  // combined S
-    // maximum of S over the visual field (the square of half-width periphery_radius around the eye)
-    double max_value(GU::Point eye_location) const;
-    // S(location) / max S, in [0, 1]; 1 at the most salient place in the field
-    double relative_salience(GU::Point location, GU::Point eye_location) const;
+    // strength of attention at a location, in [0, 1]; locations are in visual-field coordinates (DVA)
+    double value(GU::Point location, GU::Point eye_location) const;
 
-    Retinal_distribution_e get_retinal_distribution() const { return retinal_distribution; }
-    double get_periphery_radius() const { return periphery_radius; }
-    double get_grid_resolution() const { return grid_resolution; }
-    double get_cue_weight() const { return cue_weight; }
     std::string get_description() const;
     std::string describe_cues() const;
 
-    // the retinal zone radii (DVA); each zone's Gaussian reaches half its peak at the zone's radius
-    static const double fovea_radius_c;
-    static const double parafovea_radius_c;
-    static const double periphery_radius_c;
+    // the part of the map that is sampled for display
+    static const double display_radius_c;
+    static const double display_resolution_c;
 
 private:
-    enum Cue_type_e { Object_cue, Regional_cue };
     struct Cue {
-        Cue_type_e type;
-        GU::Point location;  // object cues only
-        double sigma;        // object cues only
-        Symbol region;       // regional cues only
+        Symbol name;
+        GU::Point location;
+        double width;  // full width at half maximum
     };
 
-    Retinal_distribution_e retinal_distribution;
-    double periphery_radius;    // DVA; extent of the map around the point of gaze
-    double grid_resolution;     // DVA; spacing of the samples used to find the maximum of the map
-    double cue_weight;          // weight of the cue layer relative to the retinal layer
-    double sigmoid_slope;       // per DVA, for regional cues
+    double cue_width;
+    double extra_cue_cost;
+    double region_strength;
 
     std::list<Cue> cues;
+    int quadrants;  // the cued regions, as a set of quadrant bits
 
-    // cache of max_value(), valid for one eye location and one set of cues
-    mutable bool max_cache_valid;
-    mutable GU::Point max_cache_eye_location;
-    mutable double max_cache_value;
-
-    double regional_value(const Symbol& region, double dx, double dy) const;
-    double sigmoid(double d) const;
+    double covered_share() const;  // share of the visual field covered by the cued regions
+    double region_value(double dx, double dy) const;
 };
-
-// the symbols used to name the retinal distributions in the Saliency_map parameter
-extern const Symbol Flat_c;
-extern const Symbol GaussianComplex_c;
-extern const Symbol Gaussian_c;
 
 #endif

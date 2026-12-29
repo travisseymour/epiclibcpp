@@ -6,6 +6,49 @@
 
 ---
 
+## Visual Attention
+
+Rules can move covert attention, which speeds up the processing of objects at the attended place. Everything else is
+processed at its normal speed.
+
+```
+(Eye Attention_boost <boost> <cue_width> <location_error> <extra_cue_cost> <region_strength> [Debug])
+```
+
+| Value | Meaning |
+|---|---|
+| `boost` | Largest share of a property's delay that attention removes, 0 to 1. With 0.7, a delay of 100 ms becomes 30 ms. |
+| `cue_width` | Width of the attended place in degrees, where the boost is at half strength. Larger objects use their own size. |
+| `location_error` | Standard deviation in degrees, horizontally and vertically, of where a `Location` cue ends up. 0 is exact. |
+| `extra_cue_cost` | How much each additional cue weakens all of them: strength = 1 / (1 + cost × (cues − 1)). With 0 there is no cost, and with 1 the boost is split evenly. |
+| `region_strength` | Strength of region cues, 0 to 1. It is multiplied by the share of the visual field that is *not* covered: 0.75 for a quarter, 0.5 for a half. |
+| `Debug` | Optional. Shows the cues, and their effect on each delay, in the normal output. |
+
+Without this parameter, `Attend_to` does nothing except for showing a warning.
+
+| Action | Attends to |
+|---|---|
+| `(Attend_to Location NN)` | A `Named_location`. Nothing has to be visible there. |
+| `(Attend_to Cue ?object)` | The place of an object that is currently in the visual perceptual store. |
+| `(Attend_to Region Left)` | `Left`, `Right`, `Above`, `Below`, `Upper_Left`, `Upper_Right`, `Lower_Left`, or `Lower_Right` |
+| `(Attend_to Previous)` | The last cued object or location again. |
+| `(Attend_to Null)` | Nothing: removes all cues. |
+
+- Cues stay until they are removed, so use `(Attend_to Null)` before moving attention somewhere else.
+- Objects and locations stay in place when the eyes move. Regions are relative to the point of gaze, and don't boost what
+  is being looked at.
+- Several regions form one area and count as one cue. Attending to the whole field, with `Visual_Space` or with regions
+  that cover it, is the same as attending to nothing.
+- Where cues overlap, only the strongest one counts.
+- Only property delays (`Text`, `Color`, `Shape`, ...) are boosted. When objects appear, and which properties are
+  available at which distance, is not affected.
+- A property never arrives before its object does (`Appear_disappear_transduction_time`).
+
+> **Changed in 0.4.0**: `Attention_boost` replaces `Saliency_map`, which slowed down the places that were *not* attended.
+> Rule files with a `Saliency_map` parameter no longer compile. Use version 0.3.0 for the old behavior.
+
+---
+
 ## Dev Notes
 
 This is the EPIC cognitive architecture C++ core library wrapped with pybind11 as the `epiclib` Python extension.
